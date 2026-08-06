@@ -15,6 +15,8 @@ process.on("uncaughtException", (err) => {
 
 //setting up config file
 dotenv.config({ path: "./config/config.env" });
+console.log("FRONTEND_URL =",
+ process.env.FRONTEND_URL);
 
 //connecting to database
 connectDatabase();

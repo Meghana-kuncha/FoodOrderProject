@@ -54,3 +54,46 @@ Return JSON in this EXACT format:
 
   return JSON.parse(response.data.choices[0].message.content);
 };
+exports.recommendFood = async ({ menu, userPrompt }) => {
+  const prompt = `
+You are an expert restaurant assistant.
+
+Based ONLY on the menu below, recommend suitable dishes.
+
+Restaurant Menu:
+${JSON.stringify(menu)}
+
+Customer Request:
+${userPrompt}
+
+Return ONLY valid JSON.
+
+Format:
+{
+  "recommendations": [
+    {
+      "name": "Dish Name",
+      "reason": "Why it matches"
+    }
+  ]
+}
+`;
+
+  const response = await axios.post(
+    "https://api.groq.com/openai/v1/chat/completions",
+    {
+      model: "llama-3.1-8b-instant",
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.3,
+      max_tokens: 300,
+    },
+    {
+      headers: {
+        Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return JSON.parse(response.data.choices[0].message.content);
+};

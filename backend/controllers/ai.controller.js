@@ -153,3 +153,23 @@ exports.addReview = catchAsync(async (req, res) => {
     restaurant,
   });
 });
+exports.recommendFood = catchAsync(async (req, res) => {
+  const { menu, userPrompt } = req.body;
+
+  if (!menu || !userPrompt) {
+    return res.status(400).json({
+      success: false,
+      message: "Menu and user prompt are required",
+    });
+  }
+
+  const recommendations = await aiService.recommendFood({
+    menu,
+    userPrompt,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: recommendations,
+  });
+});

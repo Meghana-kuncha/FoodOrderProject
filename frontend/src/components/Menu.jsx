@@ -5,16 +5,20 @@ import { getMenus, addItemToMenu, createMenu } from "../redux/actions/menuAction
 import { getRestaurants } from "../redux/actions/restaurantAction";
 import Fooditem from "./Fooditem";
 import axios from "axios";
+console.log("MENU COMPONENT LOADED");
 
 const Menu = () => {
   const { id } = useParams();
   const dispatch = useDispatch();
 
   const { menus, menuId, loading, error, addingItem, addError } = useSelector(
+    
     (state) => state.menus
   );
 
   const { isAuthenticated, user } = useSelector((state) => state.user);
+  console.log("Authenticated:", isAuthenticated);
+  console.log("User:", user);
 
   const [showMenuCreate, setShowMenuCreate] = useState(false);
   const [newMenuCategory, setNewMenuCategory] = useState("");
@@ -30,6 +34,15 @@ const Menu = () => {
     stock: "",
     imageUrl: "",
   });
+  const [review, setReview] = useState({
+  name: "",
+  rating: 5,
+  Comment: "",
+});
+  const [showAIBox, setShowAIBox] = useState(false);
+  const [userPrompt, setUserPrompt] = useState("");
+  const [aiResult, setAIResult] = useState(null);
+  const [loadingAI, setLoadingAI] = useState(false);
 
   useEffect(() => {
     dispatch(getMenus(id));
@@ -63,41 +76,118 @@ const Menu = () => {
   };
 
   const submitNewFood = async (e) => {
-    e.preventDefault();
-    try {
-      const payload = {
-        ...newFood,
-        price: parseFloat(newFood.price) || 0,
-        stock: parseInt(newFood.stock) || 0,
-        restaurant: id,
-      };
+  e.preventDefault();
 
-      const { data } = await axios.post("/api/v1/eats/item", payload, {
-        headers: { "Content-Type": "application/json" },
+  try {
+    setCreatingFood(true);
+
+    const payload = {
+      ...newFood,
+      price: parseFloat(newFood.price) || 0,
+      stock: parseInt(newFood.stock) || 0,
+      restaurant: id,
+    };
+
+    const { data } = await axios.post(
+      "/api/v1/eats/item",
+      payload,
+      {
+        headers: {
+          "Content-Type": "application/json",
+        },
         withCredentials: true,
-      });
+      }
+    );
 
-      const created = data.data;
+    const created = data.data;
 
-      setAvailableItems((prev) => [...prev, created]);
-      setItemToAdd({ ...itemToAdd, foodItemId: created._id });
+    setAvailableItems((prev) => [...prev, created]);
 
-      setCreatingFood(false);
-      setNewFood({
-        name: "",
-        price: "",
-        description: "",
-        stock: "",
-        imageUrl: "",
-      });
+    setItemToAdd({
+      ...itemToAdd,
+      foodItemId: created._id,
+    });
 
-      return created;
-    } catch (err) {
-      console.error("unable to create food item", err);
-      alert(err.response?.data?.message || err.message);
-      return null;
-    }
-  };
+    setCreatingFood(false);
+
+    setNewFood({
+      name: "",
+      price: "",
+      description: "",
+      stock: "",
+      imageUrl: "",
+    });
+
+    return created;
+  } catch (err) {
+    console.error("Unable to create food item:", err);
+
+    alert(err.response?.data?.message || err.message);
+
+    setCreatingFood(false);
+
+    return null;
+  }
+};
+  const menuItems = menus.flatMap((menu) =>
+  (menu.items || []).map((item) => ({
+    name: item.name,
+    price: item.price,
+    description: item.description,
+    category: menu.category,
+  }))
+);
+  const askAI = async () => {
+    if (!userPrompt.trim()) {
+    return alert("Please enter what you want.");
+  }
+
+  try {
+    setLoadingAI(true);
+
+    const { data } = await axios.post(
+      "/api/v1/ai/recommend-food",
+      {
+        menu: menuItems,
+        userPrompt,
+      },
+      { withCredentials: true }
+    );
+
+    setAIResult(data.data.recommendations);
+  } catch (err) {
+    console.error(err);
+    alert("AI Recommendation failed");
+  } finally {
+    setLoadingAI(false);
+  }
+};
+
+const submitReview = async (e) => {
+  e.preventDefault();
+
+  try {
+    await axios.put(
+      `/api/v1/ai/stores/${id}/review`,
+      review,
+      { withCredentials: true }
+    );
+
+    alert("Review submitted successfully!");
+
+    setReview({
+      name: "",
+      rating: 5,
+      Comment: "",
+    });
+
+    dispatch(getRestaurants());
+  } catch (err) {
+    console.error(err);
+    alert(err.response?.data?.message || "Unable to submit review");
+  }
+};
+
 
   return (
     <div>
@@ -176,17 +266,28 @@ const Menu = () => {
         <p> No menus Available</p>
       )}
 
-      {/* add menu button */}
-      {isAuthenticated && user && user.role === "admin" && (
-        <div className="my-3">
-          <button
-            className="btn btn-primary"
-            onClick={() => setShowMenuCreate(true)}
-          >
-            + Add Menu
-          </button>
-        </div>
-      )}
+      {/* Admin controls */}
+{isAuthenticated && user && user.role === "admin" && (
+  <div className="my-3">
+    <button
+      className="btn btn-primary"
+      onClick={() => setShowMenuCreate(true)}
+    >
+      + Add Menu
+    </button>
+  </div>
+)}
+
+{/* AI recommendation for users */}
+<div className="my-3">
+  <button
+    className="btn btn-success"
+    onClick={() => setShowAIBox(true)}
+  >
+    🤖 Ask AI
+  </button>
+</div>
+
 
       {/* create menu modal */}
       {showMenuCreate && (
@@ -381,7 +482,117 @@ const Menu = () => {
           </div>
         </div>
       )}
+      
+
+      {/* 🤖 AI Popup */}
+{showAIBox && (
+  <div className="create-modal">
+    <div className="create-content">
+      <h3>Ask AI</h3>
+
+      <textarea
+        className="form-control"
+        rows="4"
+        placeholder="Example: Recommend a spicy dinner under ₹300"
+        value={userPrompt}
+        onChange={(e) => setUserPrompt(e.target.value)}
+      />
+
+      <button
+        className="btn btn-primary mt-3"
+        onClick={askAI}
+        disabled={loadingAI}
+      >
+        {loadingAI ? "Thinking..." : "Ask AI"}
+      </button>
+
+      <button
+        className="btn btn-secondary mt-3 ml-2"
+        onClick={() => setShowAIBox(false)}
+      >
+        Close
+      </button>
+
+      {aiResult && (
+        <div className="mt-3">
+          {aiResult.map((item, index) => (
+            <div key={index} className="card p-3 mb-2">
+              <h5>🍽 {item.name}</h5>
+
+              <p>
+                <b>Reason:</b> {item.reason}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
+  </div>
+)}
+
+{/* ⭐ Leave a Review */}
+<hr className="mt-5" />
+
+<h3>⭐ Leave a Review</h3>
+
+<form onSubmit={submitReview} className="mt-3">
+  <div className="form-group">
+    <input
+      type="text"
+      className="form-control"
+      placeholder="Your Name"
+      value={review.name}
+      onChange={(e) =>
+        setReview({ ...review, name: e.target.value })
+      }
+      required
+    />
+  </div>
+
+  <div className="form-group mt-2">
+    <select
+      className="form-control"
+      value={review.rating}
+      onChange={(e) =>
+        setReview({
+          ...review,
+          rating: Number(e.target.value),
+        })
+      }
+    >
+      <option value={5}>⭐⭐⭐⭐⭐ (5)</option>
+      <option value={4}>⭐⭐⭐⭐ (4)</option>
+      <option value={3}>⭐⭐⭐ (3)</option>
+      <option value={2}>⭐⭐ (2)</option>
+      <option value={1}>⭐ (1)</option>
+    </select>
+  </div>
+
+  <div className="form-group mt-2">
+    <textarea
+      className="form-control"
+      rows="4"
+      placeholder="Write your review..."
+      value={review.Comment}
+      onChange={(e) =>
+        setReview({
+          ...review,
+          Comment: e.target.value,
+        })
+      }
+      required
+    />
+  </div>
+
+  <button
+    type="submit"
+    className="btn btn-primary mt-3"
+  >
+    Submit Review
+  </button>
+</form>
+
+</div>
   );
 };
 

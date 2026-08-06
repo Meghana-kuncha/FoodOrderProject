@@ -14,6 +14,10 @@ router.get("/test", (req, res) => {
 
 // GENERATE ONLY
 router.post("/generate-food-ai", aiController.generateFoodAI);
+router.post(
+  "/recommend-food",
+  aiController.recommendFood
+);
 
 // GENERATE + SAVE
 router.post("/generate-food-ai/:foodId", (req, res, next) => {

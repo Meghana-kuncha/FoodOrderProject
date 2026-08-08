@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 import { getMenus, addItemToMenu, createMenu } from "../redux/actions/menuActions"; // ✅ FIXED IMPORT
 import { getRestaurants } from "../redux/actions/restaurantAction";
 import Fooditem from "./Fooditem";
-import axios from "axios";
+import api from "../utils/api";
 console.log("MENU COMPONENT LOADED");
 
 const Menu = () => {
@@ -145,8 +145,8 @@ const Menu = () => {
   try {
     setLoadingAI(true);
 
-    const { data } = await axios.post(
-      "/api/v1/ai/recommend-food",
+    const { data } = await api.post(
+      "/v1/ai/recommend-food",
       {
         menu: menuItems,
         userPrompt,
@@ -167,8 +167,8 @@ const submitReview = async (e) => {
   e.preventDefault();
 
   try {
-    await axios.put(
-      `/api/v1/ai/stores/${id}/review`,
+    await api.put(
+      `/v1/ai/stores/${id}/review`,
       review,
       { withCredentials: true }
     );
